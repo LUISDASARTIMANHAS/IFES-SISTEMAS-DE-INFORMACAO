@@ -566,10 +566,14 @@
 
       const codigos = Array.isArray(dados.codigos) ? dados.codigos : [];
       codigos.forEach((item) => {
+        const isHtml = item.arquivo.endsWith(".html");
+        const tituloSecao = isHtml
+          ? "Interface Web (HTML/CSS/JS)"
+          : "Código-Fonte Comentado (C11)";
         const pgCode = document.createElement("div");
         pgCode.className = "print-page";
         pgCode.innerHTML = `
-          <div class="print-h1">Código-Fonte Comentado (C11) — ${escapeHtml(item.arquivo)}</div>
+          <div class="print-h1">${tituloSecao} — ${escapeHtml(item.arquivo)}</div>
           <div class="print-meta">Aluno: <strong>Luis Augusto de Souza</strong> &nbsp;|&nbsp; IFES Campus Colatina | Matemática Discreta</div>
           <pre class="print-code">${escapeHtml(item.conteudo)}</pre>
         `;

@@ -139,7 +139,8 @@ int main(int argc, char *argv[]) {
         "libs/astar.c",
         "libs/relatorio.c",
         "libs/exportador.c",
-        "main.c"
+        "main.c",
+        "web/visualizador.html"
     };
     exportador_anexar_codigos(
         &exp,
