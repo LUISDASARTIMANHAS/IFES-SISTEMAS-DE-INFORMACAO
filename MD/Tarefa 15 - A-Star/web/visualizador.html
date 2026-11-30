@@ -82,6 +82,27 @@
     button.primary:hover:not(:disabled) { background: #0369a1; }
     button.pdf { background: #7c3aed; border-color: #8b5cf6; font-weight: 600; }
     button.pdf:hover:not(:disabled) { background: #6d28d9; }
+    button.active-mode { background: #0f766e; border-color: #14b8a6; font-weight: 600; }
+
+    .interactive-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-alt);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+
+    .interactive-bar label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+      cursor: pointer;
+    }
 
     /* ============================================================
        ESTILOS DE IMPRESSÃO — gerados ao clicar em "Exportar PDF"
@@ -108,6 +129,9 @@
       .print-metric .value { font-size: 1.1rem; font-weight: 700; }
       .print-chart { margin-top: 12px; }
       .print-code { font-family: Consolas, "Courier New", monospace; font-size: 0.72rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word; background: #f8f8f8; border: 1px solid #ccc; padding: 10px 12px; border-radius: 6px; }
+      .print-weights { width: 100%; border-collapse: collapse; font-size: 0.74rem; margin-top: 4px; }
+      .print-weights th, .print-weights td { border: 1px solid #ccc; padding: 3px 6px; text-align: left; }
+      .print-weights th { background: #e5e7eb; }
       .print-footer { font-size: 0.72rem; color: #777; border-top: 1px solid #ccc; margin-top: 16px; padding-top: 8px; }
     }
     .print-only { display: none; }
@@ -268,6 +292,47 @@
       overflow-x: auto;
     }
 
+    .explain-box {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
+
+    .weights-table-wrap {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .weights-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    .weights-table th, .weights-table td {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .weights-table th {
+      position: sticky;
+      top: 0;
+      background: #1b283d;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .weights-table td.num { text-align: right; }
+
     .alert {
       background: rgba(245, 158, 11, 0.15);
       border: 1px solid var(--open);
@@ -304,6 +369,17 @@
           <span id="stepCounter" style="font-size:0.85rem; color:var(--muted);">Passo 0 / 0</span>
         </div>
 
+        <div class="interactive-bar no-print">
+          <button id="btnPickA" class="active-mode" title="Clique no mapa para definir a Origem A">🟢 Definir A</button>
+          <button id="btnPickB" title="Clique no mapa para definir o Destino B">🔴 Definir B</button>
+          <button id="btnRandomAB" title="Sortear A e B aleatoriamente em células livres e rodar">🎲 Aleatório (A e B)</button>
+          <label title="Quando houver empate no menor f(n), escolhe aleatoriamente entre os empatados">
+            <input type="checkbox" id="chkRandomTie" />
+            Desempate aleatório (f)
+          </label>
+          <span id="pickHint" style="color:var(--muted); margin-left:auto;">Clique no mapa para escolher A e B</span>
+        </div>
+
         <div class="grid-wrapper">
           <div id="gridContainer" class="grid"></div>
         </div>
@@ -326,11 +402,15 @@
         <div class="legend">
           <div class="legend-item"><span class="swatch" style="background:var(--origin)"></span> Origem (A)</div>
           <div class="legend-item"><span class="swatch" style="background:var(--dest)"></span> Destino (B)</div>
-          <div class="legend-item"><span class="swatch" style="background:var(--wall)"></span> Obstáculo (#)</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--wall)"></span> Obstáculo (# | w=+∞, ignorado)</div>
           <div class="legend-item"><span class="swatch" style="background:var(--open)"></span> Lista Aberta</div>
           <div class="legend-item"><span class="swatch" style="background:var(--closed)"></span> Lista Fechada</div>
           <div class="legend-item"><span class="swatch" style="background:var(--current)"></span> Nó Atual</div>
           <div class="legend-item"><span class="swatch" style="background:var(--path)"></span> Rota Ótima (*)</div>
+        </div>
+
+        <div id="stepExplanationBox" class="explain-box">
+          Selecione um cenário e avance os passos para ver por que o A* escolhe cada nó.
         </div>
       </section>
 
@@ -365,6 +445,13 @@
             <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">Sequência de Coordenadas</div>
             <div id="routeBox" class="mono-box">-</div>
           </div>
+
+          <div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">
+              Pesos da Rota (f = g + h) &amp; Decisão do A* <span style="opacity:0.85;">(h em linha reta ignora #; # tem w=+∞)</span>
+            </div>
+            <div id="weightsTableBox" class="weights-table-wrap"></div>
+          </div>
         </section>
 
         <section class="card">
@@ -383,6 +470,82 @@
     /* ============================================================
        Utilitários compartilhados (visualizador + gerador de PDF)
     ============================================================ */
+    function calcManhattan(r1, c1, r2, c2) {
+      return Math.abs(r1 - r2) + Math.abs(c1 - c2);
+    }
+
+    function temBloqueioDireto(grid, r, c, rB, cB) {
+      const hAtual = calcManhattan(r, c, rB, cB);
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (const [dr, dc] of dirs) {
+        const vr = r + dr;
+        const vc = c + dc;
+        if (vr >= 0 && vr < 10 && vc >= 0 && vc < 12) {
+          if (grid[vr][vc] === 1 && calcManhattan(vr, vc, rB, cB) < hAtual) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function buildPesosRotaRows(grid, rota, destino) {
+      if (!rota || rota.length === 0) return [];
+      const [rB, cB] = destino;
+      return rota.map(([r, c], i) => {
+        const g = i;
+        const h = calcManhattan(r, c, rB, cB);
+        const f = g + h;
+        let motivo = "";
+        if (i === 0) {
+          motivo = "Origem A (início da busca)";
+        } else if (i === rota.length - 1) {
+          motivo = "Destino B atingido (h=0, custo mínimo)";
+        } else {
+          const [pr, pc] = rota[i - 1];
+          const hPrev = calcManhattan(pr, pc, rB, cB);
+          const bloqueado = temBloqueioDireto(grid, pr, pc, rB, cB);
+          if (h < hPrev) {
+            motivo = bloqueado
+              ? "Avança p/ B desviando de # (w=+∞); menor f"
+              : "Segue linha reta heurística (menor f, reduz h)";
+          } else {
+            motivo = "Contorno de obstáculo # (w=+∞): menor f livre";
+          }
+        }
+        return { passo: i, r, c, g, h, f, motivo };
+      });
+    }
+
+    function buildPesosRotaTableHTML(grid, rota, destino, tableClass) {
+      const rows = buildPesosRotaRows(grid, rota, destino);
+      if (rows.length === 0) return "<div style='padding:8px;color:var(--muted)'>Sem rota válida.</div>";
+      return `
+        <table class="${tableClass}">
+          <thead>
+            <tr>
+              <th>Passo</th>
+              <th>Célula</th>
+              <th class="num">g</th>
+              <th class="num">h</th>
+              <th class="num">f=g+h</th>
+              <th>Por que o A* escolheu</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(row => `<tr>
+              <td>${row.passo}</td>
+              <td>(${row.r},${row.c})</td>
+              <td class="num">${row.g}</td>
+              <td class="num">${row.h}</td>
+              <td class="num"><strong>${row.f}</strong></td>
+              <td>${row.motivo}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
     function calcPlanoNavegacao(rota) {
       if (!rota || rota.length === 0) return "Sem rota valida.";
       if (rota.length === 1) return "ORIGEM JA E O DESTINO (0 passos)";
@@ -516,6 +679,9 @@
           <div class="print-h2">Sequência de Coordenadas</div>
           <div class="print-mono">${rota}</div>
 
+          <div class="print-h2">Pesos da Rota (f(n) = g(n) + h(n)) — h em linha reta ignora #; obstáculos têm w = +∞</div>
+          ${ex.status === 0 ? buildPesosRotaTableHTML(grid, ex.rota, ex.destino, "print-weights") : "<div class='print-mono'>—</div>"}
+
           <div class="print-footer">
             Gerado automaticamente pelo visualizador A* — ${new Date().toLocaleString("pt-BR")}
           </div>
@@ -607,10 +773,194 @@
       const speedSelect = document.getElementById("speedSelect");
       const cellInspector = document.getElementById("cellInspector");
       const btnPDF = document.getElementById("btnPDF");
+      const btnPickA = document.getElementById("btnPickA");
+      const btnPickB = document.getElementById("btnPickB");
+      const btnRandomAB = document.getElementById("btnRandomAB");
+      const chkRandomTie = document.getElementById("chkRandomTie");
+      const pickHint = document.getElementById("pickHint");
 
       let execAtual = 0;
       let passoAtual = 0;
       let timerPlay = null;
+      let pickMode = "A";
+      let customA = [...(execucoes[0]?.origem || [0, 0])];
+      let customB = [...(execucoes[0]?.destino || [4, 5])];
+      let dynamicExecIdx = -1;
+
+      function executarAStarJS(rA, cA, rB, cB, randomTie, titulo) {
+        const L = 10, C = 12;
+        const INF = 1e9;
+        const DR = [-1, 1, 0, 0];
+        const DC = [0, 0, -1, 1];
+
+        const grade = Array.from({ length: L }, (_, r) =>
+          Array.from({ length: C }, (_, c) => ({
+            r, c,
+            g: INF,
+            h: calcManhattan(r, c, rB, cB),
+            f: INF,
+            paiR: -1,
+            paiC: -1,
+            aberta: false,
+            fechada: false
+          }))
+        );
+
+        grade[rA][cA].g = 0;
+        grade[rA][cA].f = grade[rA][cA].h;
+        grade[rA][cA].aberta = true;
+
+        const passos = [];
+        let nosFechados = 0;
+        let encontrou = false;
+
+        while (true) {
+          let menorF = INF;
+          let candidatos = [];
+
+          for (let r = 0; r < L; r++) {
+            for (let c = 0; c < C; c++) {
+              const cell = grade[r][c];
+              if (!cell.aberta || cell.fechada) continue;
+              if (cell.f < menorF) {
+                menorF = cell.f;
+                candidatos = [cell];
+              } else if (cell.f === menorF) {
+                candidatos.push(cell);
+              }
+            }
+          }
+
+          if (candidatos.length === 0) break;
+
+          let atual;
+          if (randomTie) {
+            atual = candidatos[Math.floor(Math.random() * candidatos.length)];
+          } else {
+            candidatos.sort((a, b) => a.h - b.h);
+            atual = candidatos[0];
+          }
+
+          atual.aberta = false;
+          atual.fechada = true;
+          nosFechados++;
+
+          if (atual.r !== rB || atual.c !== cB) {
+            for (let k = 0; k < 4; k++) {
+              const vr = atual.r + DR[k];
+              const vc = atual.c + DC[k];
+              if (vr < 0 || vr >= L || vc < 0 || vc >= C) continue;
+              if (grid[vr][vc] === 1 || grade[vr][vc].fechada) continue;
+              const tentG = atual.g + 1;
+              if (!grade[vr][vc].aberta || tentG < grade[vr][vc].g) {
+                grade[vr][vc].paiR = atual.r;
+                grade[vr][vc].paiC = atual.c;
+                grade[vr][vc].g = tentG;
+                grade[vr][vc].f = tentG + grade[vr][vc].h;
+                grade[vr][vc].aberta = true;
+              }
+            }
+          }
+
+          const estadoMat = Array.from({ length: L }, (_, r) =>
+            Array.from({ length: C }, (_, c) => {
+              if (r === atual.r && c === atual.c) return 3;
+              if (grade[r][c].fechada) return 2;
+              if (grade[r][c].aberta) return 1;
+              return 0;
+            })
+          );
+          const gMat = grade.map(row => row.map(cell => (cell.g < INF ? cell.g : -1)));
+          const hMat = grade.map(row => row.map(cell => cell.h));
+          const fMat = grade.map(row => row.map(cell => (cell.g < INF ? cell.f : -1)));
+
+          passos.push({ atual: [atual.r, atual.c], estado: estadoMat, g: gMat, h: hMat, f: fMat });
+
+          if (atual.r === rB && atual.c === cB) {
+            encontrou = true;
+            break;
+          }
+        }
+
+        const rota = [];
+        if (encontrou) {
+          let cr = rB, cc = cB;
+          while (!(cr === rA && cc === cA)) {
+            rota.push([cr, cc]);
+            const pr = grade[cr][cc].paiR;
+            const pc = grade[cr][cc].paiC;
+            cr = pr;
+            cc = pc;
+          }
+          rota.push([rA, cA]);
+          rota.reverse();
+        }
+
+        return {
+          titulo,
+          origem: [rA, cA],
+          destino: [rB, cB],
+          status: encontrou ? 0 : 2,
+          custo_total: encontrou ? grade[rB][cB].g : -1,
+          nos_fechados: nosFechados,
+          rota,
+          passos
+        };
+      }
+
+      function atualizarModoPick(novoModo) {
+        pickMode = novoModo;
+        btnPickA.classList.toggle("active-mode", pickMode === "A");
+        btnPickB.classList.toggle("active-mode", pickMode === "B");
+        pickHint.textContent = pickMode === "A"
+          ? "Clique em uma célula livre para definir A"
+          : "Clique em uma célula livre para definir B";
+      }
+
+      function rodarDinamico(rA, cA, rB, cB, label) {
+        stopPlay();
+        const titulo = `${label} (${rA},${cA}) → (${rB},${cB})`;
+        const novaExec = executarAStarJS(rA, cA, rB, cB, chkRandomTie.checked, titulo);
+
+        if (dynamicExecIdx === -1) {
+          execucoes.push(novaExec);
+          dynamicExecIdx = execucoes.length - 1;
+          const opt = document.createElement("option");
+          opt.value = dynamicExecIdx;
+          opt.textContent = novaExec.titulo;
+          cenarioSelect.appendChild(opt);
+        } else {
+          execucoes[dynamicExecIdx] = novaExec;
+          cenarioSelect.options[dynamicExecIdx].textContent = novaExec.titulo;
+        }
+
+        execAtual = dynamicExecIdx;
+        cenarioSelect.value = dynamicExecIdx;
+        passoAtual = 0;
+        renderMetrics();
+        renderGrid();
+        renderChart();
+        startPlay();
+      }
+
+      btnPickA.addEventListener("click", () => atualizarModoPick("A"));
+      btnPickB.addEventListener("click", () => atualizarModoPick("B"));
+
+      btnRandomAB.addEventListener("click", () => {
+        const livres = [];
+        for (let r = 0; r < 10; r++) {
+          for (let c = 0; c < 12; c++) {
+            if (grid[r][c] === 0) livres.push([r, c]);
+          }
+        }
+        if (livres.length < 2) return;
+        const idxA = Math.floor(Math.random() * livres.length);
+        let idxB = Math.floor(Math.random() * (livres.length - 1));
+        if (idxB >= idxA) idxB++;
+        customA = livres[idxA];
+        customB = livres[idxB];
+        rodarDinamico(customA[0], customA[1], customB[0], customB[1], "🎲 Aleatório");
+      });
 
       /* Botão Exportar PDF */
       btnPDF.addEventListener("click", () => {
@@ -713,7 +1063,7 @@
 
             const top = document.createElement("div");
             top.className = "cell-top";
-            top.innerHTML = `<span class="cell-f">${fVal >= 0 ? "f:" + fVal : ""}</span><span class="cell-badge">${badge}</span>`;
+            top.innerHTML = `<span class="cell-f">${isWall ? "w:∞" : (fVal >= 0 ? "f:" + fVal : "")}</span><span class="cell-badge">${badge}</span>`;
 
             const bottom = document.createElement("div");
             bottom.className = "cell-bottom";
@@ -724,16 +1074,53 @@
 
             cell.addEventListener("mouseenter", () => {
               if (isWall) {
-                cellInspector.textContent = `(${r}, ${c}) — Obstáculo (#)`;
+                cellInspector.textContent = `(${r}, ${c}) — Obstáculo (#): w = +∞ (ignorado na expansão; não afeta h)`;
               } else if (gVal >= 0) {
-                cellInspector.textContent = `(${r}, ${c}) — g=${gVal}, h=${hVal}, f=${fVal}`;
+                cellInspector.textContent = `(${r}, ${c}) — g=${gVal}, h=${hVal} (reta até B), f=${fVal}`;
               } else {
-                cellInspector.textContent = `(${r}, ${c}) — Não visitada`;
+                cellInspector.textContent = `(${r}, ${c}) — Livre (não visitada) | h=${hVal >= 0 ? hVal : calcManhattan(r, c, ex.destino[0], ex.destino[1])}`;
               }
             });
 
+            if (!isWall) {
+              cell.style.cursor = "pointer";
+              cell.addEventListener("click", () => {
+                if (pickMode === "A") {
+                  customA = [r, c];
+                  atualizarModoPick("B");
+                  if (customB && (customB[0] !== r || customB[1] !== c)) {
+                    rodarDinamico(customA[0], customA[1], customB[0], customB[1], "📍 Personalizado");
+                  }
+                } else {
+                  customB = [r, c];
+                  atualizarModoPick("A");
+                  rodarDinamico(customA[0], customA[1], customB[0], customB[1], "📍 Personalizado");
+                }
+              });
+            }
+
             gridContainer.appendChild(cell);
           }
+        }
+
+        const stepExplainBox = document.getElementById("stepExplanationBox");
+        if (snap && snap.atual) {
+          const [ar, ac] = snap.atual;
+          const ag = snap.g[ar][ac];
+          const ah = snap.h[ar][ac];
+          const af = snap.f[ar][ac];
+          const [rB, cB] = ex.destino;
+          const bloqueio = temBloqueioDireto(grid, ar, ac, rB, cB);
+
+          if (ar === rB && ac === cB) {
+            stepExplainBox.innerHTML = `<strong>Passo ${passoAtual + 1} — Destino (${ar},${ac}) fechado:</strong> <code>f = ${ag} + ${ah} = ${af}</code>. Como <code>h = 0</code> e este foi o menor <code>f</code> da Lista Aberta, o A* garante o caminho mínimo ótimo de <strong>${ag} passos</strong>.`;
+          } else if (bloqueio) {
+            stepExplainBox.innerHTML = `<strong>Passo ${passoAtual + 1} — Nó (${ar},${ac}) escolhido:</strong> menor <code>f = g(${ag}) + h(${ah}) = ${af}</code> na Lista Aberta. A heurística <code>h=${ah}</code> (linha reta ortogonal ignorando paredes) aponta para B(${rB},${cB}), mas há obstáculo <code># (w=+∞)</code> bloqueando o avanço direto — por isso o A* expande o contorno livre de menor <code>f</code>.`;
+          } else {
+            stepExplainBox.innerHTML = `<strong>Passo ${passoAtual + 1} — Nó (${ar},${ac}) escolhido:</strong> menor <code>f = g(${ag}) + h(${ah}) = ${af}</code> na Lista Aberta. A heurística de Manhattan <code>h=${ah}</code> (em linha reta ortogonal até B(${rB},${cB}), ignorando obstáculos) direciona a busca pelo caminho mais curto.`;
+          }
+        } else {
+          stepExplainBox.textContent = "Sem histórico de passos disponível para este cenário.";
         }
 
         stepSlider.max = Math.max(0, passos.length - 1);
@@ -761,6 +1148,11 @@
           ex.rota && ex.rota.length > 0
             ? ex.rota.map(([r, c]) => `(${r},${c})`).join(" -> ")
             : "-";
+
+        document.getElementById("weightsTableBox").innerHTML =
+          ex.status === 0
+            ? buildPesosRotaTableHTML(grid, ex.rota, ex.destino, "weights-table")
+            : "<div style='padding:8px;color:var(--muted)'>Sem rota válida para exibir pesos.</div>";
       }
 
       function renderChart() {

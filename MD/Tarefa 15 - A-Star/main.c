@@ -14,6 +14,7 @@
  * Uso opcional com coordenadas personalizadas:
  *   ./planejador-astar rA cA rB cB
  *   ./planejador-astar --stdin < entrada.txt
+ *   ./planejador-astar --aleatorio
  */
 
 #include "astar.h"
@@ -22,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct {
     const char *titulo;
@@ -114,6 +116,40 @@ static void processar_entradas_extras(
         while (scanf("%d %d", &rA, &cA) == 2 && scanf("%d %d", &rB, &cB) == 2) {
             CenarioTeste entrada_stdin = {"Consulta personalizada (stdin)", rA, cA, rB, cB};
             rodar_cenario(grid, entrada_stdin, exp, hist);
+        }
+        return;
+    }
+
+    if (argc == 2 && strcmp(argv[1], "--aleatorio") == 0) {
+        int livres_r[GRID_LINHAS * GRID_COLUNAS];
+        int livres_c[GRID_LINHAS * GRID_COLUNAS];
+        int qtd_livres = 0;
+
+        for (int r = 0; r < GRID_LINHAS; r++) {
+            for (int c = 0; c < GRID_COLUNAS; c++) {
+                if (grid[r][c] == 0) {
+                    livres_r[qtd_livres] = r;
+                    livres_c[qtd_livres] = c;
+                    qtd_livres++;
+                }
+            }
+        }
+
+        if (qtd_livres >= 2) {
+            srand((unsigned int)time(NULL));
+            int idxA = rand() % qtd_livres;
+            int idxB = rand() % (qtd_livres - 1);
+            if (idxB >= idxA) {
+                idxB++;
+            }
+            CenarioTeste entrada_aleat = {
+                "Consulta aleatoria (A e B sorteados)",
+                livres_r[idxA],
+                livres_c[idxA],
+                livres_r[idxB],
+                livres_c[idxB]
+            };
+            rodar_cenario(grid, entrada_aleat, exp, hist);
         }
     }
 }

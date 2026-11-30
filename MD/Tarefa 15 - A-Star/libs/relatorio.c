@@ -109,6 +109,82 @@ static void imprimir_plano_navegacao(const ResultadoAStar *resultado) {
 }
 
 /**
+ * @brief Descreve o motivo da escolha do A* ao avancar de (pr, pc) para (r, c).
+ */
+static const char *motivo_escolha_astar(
+    const int grid[GRID_LINHAS][GRID_COLUNAS],
+    int passo,
+    int pr,
+    int pc,
+    int r,
+    int c,
+    int rB,
+    int cB,
+    int qtd_passos
+) {
+    if (passo == 0) {
+        return "Origem A (inicio da busca)";
+    }
+
+    int h_prev = heuristica_manhattan(pr, pc, rB, cB);
+    int h_atual = heuristica_manhattan(r, c, rB, cB);
+
+    static const int dr[4] = {-1, 1, 0, 0};
+    static const int dc[4] = {0, 0, -1, 1};
+    int bloqueio_direto = 0;
+
+    for (int k = 0; k < 4; k++) {
+        int vr = pr + dr[k];
+        int vc = pc + dc[k];
+        if (vr >= 0 && vr < GRID_LINHAS && vc >= 0 && vc < GRID_COLUNAS) {
+            if (grid[vr][vc] == 1 && heuristica_manhattan(vr, vc, rB, cB) < h_prev) {
+                bloqueio_direto = 1;
+                break;
+            }
+        }
+    }
+
+    if (passo == qtd_passos - 1) {
+        return "Destino B atingido (h=0, custo minimo)";
+    }
+    if (h_atual < h_prev) {
+        return bloqueio_direto
+            ? "Avanca p/ B desviando de # (w=+inf); menor f"
+            : "Segue linha reta heuristica (menor f, reduz h)";
+    }
+    return "Contorno de obstaculo # (w=+inf): menor f livre";
+}
+
+/**
+ * @brief Imprime tabela com os pesos g, h, f e justificativa de cada passo da rota.
+ */
+static void imprimir_pesos_rota(
+    const int grid[GRID_LINHAS][GRID_COLUNAS],
+    int rB,
+    int cB,
+    const ResultadoAStar *resultado
+) {
+    printf("\nPesos da Rota (f(n) = g(n) + h(n) | h=Manhattan em linha reta, ignora # | # = w:+inf):\n");
+    printf("Passo | Celula  |  g  |  h  |  f  | Motivo da Escolha pelo A*\n");
+    printf("------+---------+-----+-----+-----+---------------------------------------------------\n");
+
+    for (int i = 0; i < resultado->qtd_passos; i++) {
+        int r = resultado->rota_r[i];
+        int c = resultado->rota_c[i];
+        int g = i;
+        int h = heuristica_manhattan(r, c, rB, cB);
+        int f = g + h;
+        int pr = (i > 0) ? resultado->rota_r[i - 1] : r;
+        int pc = (i > 0) ? resultado->rota_c[i - 1] : c;
+
+        const char *motivo = motivo_escolha_astar(
+            grid, i, pr, pc, r, c, rB, cB, resultado->qtd_passos
+        );
+        printf("%5d | (%2d,%2d) | %3d | %3d | %3d | %s\n", i, r, c, g, h, f, motivo);
+    }
+}
+
+/**
  * @brief Determina o caractere ASCII que representa uma celula no mapa visual.
  *
  * @param grid Matriz do mapa.
@@ -210,6 +286,7 @@ void imprimir_relatorio_astar(
 
     imprimir_rota_coordenadas(resultado);
     imprimir_plano_navegacao(resultado);
+    imprimir_pesos_rota(grid, rB, cB, resultado);
     imprimir_mapa_ascii(grid, rA, cA, rB, cB, resultado);
     printf("============================================================\n\n");
 }
